@@ -1,0 +1,14 @@
+"use strict";
+let userName = "Qamar";
+let age = 25;
+console.log("Hello, " + userName);
+console.log("Your age is " + age);
+let isLearning = true;
+console.log(isLearning);
+let score = 100;
+score = 90;
+console.log(score);
+let fruits = ["Apple", "Banana", "Orange"];
+console.log(fruits[0]);
+console.log(fruits.length);
+let scores = [80, 90, 100];
