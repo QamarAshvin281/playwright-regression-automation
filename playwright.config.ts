@@ -16,7 +16,9 @@ export default defineConfig({
 
   use: {
     trace: 'on-first-retry',
-  },
+    navigationTimeout: 60000,
+    actionTimeout: 30000,
+},
 
   projects: [
     {

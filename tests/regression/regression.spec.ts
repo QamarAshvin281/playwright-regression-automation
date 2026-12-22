@@ -5,14 +5,20 @@ test.describe('Homepage Regression Tests', () => {
 
     // REG-001: Verify homepage title
     test('REG-001: Verify homepage title', async ({ page }) => {
-        await page.goto('https://playwright.dev/');
+        await page.goto('https://playwright.dev/', {
+            waitUntil: 'domcontentloaded',
+            timeout: 60000
+        });
 
         await expect(page).toHaveTitle(/Playwright/);
     });
 
     // REG-002: Verify Get Started button is visible
     test('REG-002: Verify Get Started button is visible', async ({ page }) => {
-        await page.goto('https://playwright.dev/');
+        await page.goto('https://playwright.dev/', {
+            waitUntil: 'domcontentloaded',
+            timeout: 60000
+        });
 
         await expect(
             page.getByRole('link', { name: 'Get started' })
@@ -21,17 +27,22 @@ test.describe('Homepage Regression Tests', () => {
 
     // REG-003: Verify Get Started navigation
     test('REG-003: Verify Get Started navigation', async ({ page }) => {
-        await page.goto('https://playwright.dev/');
+        await page.goto('https://playwright.dev/', {
+            waitUntil: 'domcontentloaded',
+            timeout: 60000
+        });
 
         await page.getByRole('link', { name: 'Get started' }).click();
 
         await expect(page).toHaveURL(/.*intro/);
     });
 
-    
     // REG-004: Verify user can fill in registration form
     test('REG-004: Verify user can fill in registration form', async ({ page }) => {
-        await page.goto('https://demoqa.com/automation-practice-form');
+        await page.goto('https://demoqa.com/automation-practice-form', {
+            waitUntil: 'domcontentloaded',
+            timeout: 60000
+        });
 
         await page.getByPlaceholder('First Name').fill('Qamar');
         await page.getByPlaceholder('Last Name').fill('Tester');
@@ -39,7 +50,6 @@ test.describe('Homepage Regression Tests', () => {
         await page.getByText('Male', { exact: true }).click();
         await page.getByText('Sports', { exact: true }).click();
 
-        // Verify entered values
         await expect(page.getByPlaceholder('First Name')).toHaveValue('Qamar');
         await expect(page.getByPlaceholder('Last Name')).toHaveValue('Tester');
         await expect(page.getByPlaceholder('name@example.com')).toHaveValue('qamar@test.com');
@@ -47,84 +57,83 @@ test.describe('Homepage Regression Tests', () => {
         await expect(page.locator('#hobbies-checkbox-1')).toBeChecked();
     });
 
-
     // REG-005: Verify required field validation
-test('REG-005: Verify required field validation', async ({ page }) => {
-    await page.goto('https://demoqa.com/automation-practice-form');
+    test('REG-005: Verify required field validation', async ({ page }) => {
+        await page.goto('https://demoqa.com/automation-practice-form', {
+            waitUntil: 'domcontentloaded',
+            timeout: 60000
+        });
 
-    await page.getByRole('button', { name: 'Submit' }).click();
+        await page.getByRole('button', { name: 'Submit' }).click();
 
-    await expect(page.locator('#firstName')).toHaveCSS(
-        'border-color',
-        'rgb(220, 53, 69)'
-    );
-});
+        await expect(page.locator('#firstName')).toHaveCSS(
+            'border-color',
+            'rgb(220, 53, 69)'
+        );
+    });
 
+    // REG-006: Verify successful form submission
+    test('REG-006: Verify successful form submission', async ({ page }) => {
+        await page.goto('https://demoqa.com/automation-practice-form', {
+            waitUntil: 'domcontentloaded',
+            timeout: 60000
+        });
 
-// REG-006: Verify successful form submission
-test('REG-006: Verify successful form submission', async ({ page }) => {
-    await page.goto('https://demoqa.com/automation-practice-form');
+        await page.getByPlaceholder('First Name').fill('Qamar');
+        await page.getByPlaceholder('Last Name').fill('Tester');
+        await page.locator('#userEmail').fill('qamar@test.com');
+        await page.locator('#gender-radio-1').click({ force: true });
+        await page.locator('#userNumber').fill('1234567890');
 
-    // Fill in required fields
-    await page.getByPlaceholder('First Name').fill('Qamar');
-    await page.getByPlaceholder('Last Name').fill('Tester');
-    await page.locator('#userEmail').fill('qamar@test.com');
-    await page.locator('#gender-radio-1').click({ force: true });
-    await page.locator('#userNumber').fill('1234567890');
+        await page.getByRole('button', { name: 'Submit' }).click();
 
-    // Submit the form
-    await page.getByRole('button', { name: 'Submit' }).click();
+        await expect(
+            page.getByText('Thanks for submitting the form')
+        ).toBeVisible();
+    });
 
-    // Verify successful submission
-    await expect(page.getByText('Thanks for submitting the form')).toBeVisible();
-});
+    // REG-007: Verify submitted form details
+    test('REG-007: Verify submitted form details', async ({ page }) => {
+        await page.goto('https://demoqa.com/automation-practice-form', {
+            waitUntil: 'domcontentloaded',
+            timeout: 60000
+        });
 
+        await page.getByPlaceholder('First Name').fill('Qamar');
+        await page.getByPlaceholder('Last Name').fill('Tester');
+        await page.locator('#userEmail').fill('qamar@test.com');
+        await page.locator('#gender-radio-1').click({ force: true });
+        await page.locator('#userNumber').fill('1234567890');
 
-// REG-007: Verify submitted form details
-test('REG-007: Verify submitted form details', async ({ page }) => {
-    await page.goto('https://demoqa.com/automation-practice-form');
+        await page.getByRole('button', { name: 'Submit' }).click();
 
-    // Fill in the form
-    await page.getByPlaceholder('First Name').fill('Qamar');
-    await page.getByPlaceholder('Last Name').fill('Tester');
-    await page.locator('#userEmail').fill('qamar@test.com');
-    await page.locator('#gender-radio-1').click({ force: true });
-    await page.locator('#userNumber').fill('1234567890');
+        await expect(page.locator('.modal-content')).toContainText('Qamar Tester');
+        await expect(page.locator('.modal-content')).toContainText('qamar@test.com');
+        await expect(page.locator('.modal-content')).toContainText('Male');
+        await expect(page.locator('.modal-content')).toContainText('1234567890');
+    });
 
-    // Submit the form
-    await page.getByRole('button', { name: 'Submit' }).click();
+    // REG-008: Verify form data is retained after submission
+    test('REG-008: Verify form data is retained after submission', async ({ page }) => {
+        await page.goto('https://demoqa.com/automation-practice-form', {
+            waitUntil: 'domcontentloaded',
+            timeout: 60000
+        });
 
-    // Verify submitted details
-    await expect(page.locator('.modal-content')).toContainText('Qamar Tester');
-    await expect(page.locator('.modal-content')).toContainText('qamar@test.com');
-    await expect(page.locator('.modal-content')).toContainText('Male');
-    await expect(page.locator('.modal-content')).toContainText('1234567890');
-});
+        await page.getByPlaceholder('First Name').fill('Qamar');
+        await page.getByPlaceholder('Last Name').fill('Tester');
+        await page.locator('#userEmail').fill('qamar@test.com');
+        await page.locator('#gender-radio-1').click({ force: true });
+        await page.locator('#userNumber').fill('1234567890');
 
+        await page.getByRole('button', { name: 'Submit' }).click();
 
-// REG-008: Verify form data is retained after submission
-test('REG-008: Verify form data is retained after submission', async ({ page }) => {
-    await page.goto('https://demoqa.com/automation-practice-form');
+        await page.getByRole('button', { name: 'Close' }).click();
 
-    // Fill in the form
-    await page.getByPlaceholder('First Name').fill('Qamar');
-    await page.getByPlaceholder('Last Name').fill('Tester');
-    await page.locator('#userEmail').fill('qamar@test.com');
-    await page.locator('#gender-radio-1').click({ force: true });
-    await page.locator('#userNumber').fill('1234567890');
-
-    // Submit the form
-    await page.getByRole('button', { name: 'Submit' }).click();
-
-    // Close confirmation popup
-    await page.getByRole('button', { name: 'Close' }).click();
-
-    // Verify form fields retain their values
-await expect(page.locator('#firstName')).toHaveValue('Qamar');
-await expect(page.locator('#lastName')).toHaveValue('Tester');
-await expect(page.locator('#userEmail')).toHaveValue('qamar@test.com');
-await expect(page.locator('#userNumber')).toHaveValue('1234567890');
-});
-
+        await expect(page.locator('#firstName')).toHaveValue('Qamar');
+        await expect(page.locator('#lastName')).toHaveValue('Tester');
+        await expect(page.locator('#userEmail')).toHaveValue('qamar@test.com');
+        await expect(page.locator('#userNumber')).toHaveValue('1234567890');
+    });
 
 });
