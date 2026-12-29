@@ -11,11 +11,13 @@ pipeline {
     }
 
     stages {
+
         stage('Verify Environment') {
             steps {
                 sh 'git --version'
                 sh 'node -v'
                 sh 'npm -v'
+                sh 'python3 --version'
             }
         }
 
@@ -65,17 +67,25 @@ pipeline {
                 sh 'npx playwright test tests/regression/regression.spec.ts'
             }
         }
+
+        stage('Generate Jira Results') {
+            steps {
+                sh 'chmod +x publish-jira-results.sh'
+                sh './publish-jira-results.sh'
+            }
+        }
     }
 
     post {
         always {
-            // 1. Publish JUnit test results
+
+            // Publish JUnit test results
             junit(
                 allowEmptyResults: true,
                 testResults: 'test-results/e2e-results.xml'
             )
 
-            // 2. Publish Playwright HTML report
+            // Publish Playwright HTML report
             publishHTML(target: [
                 reportDir: 'playwright-report',
                 reportFiles: 'index.html',
@@ -85,11 +95,19 @@ pipeline {
                 allowMissing: true
             ])
 
-            // 3. Archive test reports
+            // Archive test reports and generated Jira files
             archiveArtifacts(
-                artifacts: 'test-results/**,playwright-report/**',
+                artifacts: 'test-results/**,playwright-report/**,jira-comment.json,jenkins-build-description.txt',
                 allowEmptyArchive: true
             )
+
+            // Set Jenkins build description
+            script {
+                if (fileExists('jenkins-build-description.txt')) {
+                    currentBuild.description =
+                        readFile('jenkins-build-description.txt').trim()
+                }
+            }
         }
     }
 }
