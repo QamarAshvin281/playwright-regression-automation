@@ -64,7 +64,12 @@ pipeline {
 
         stage('Run Playwright Regression') {
             steps {
-                sh 'npx playwright test tests/regression/regression.spec.ts'
+                catchError(
+                    buildResult: 'FAILURE',
+                    stageResult: 'FAILURE'
+                ) {
+                    sh 'npx playwright test tests/regression/regression.spec.ts'
+                }
             }
         }
 
@@ -95,13 +100,13 @@ pipeline {
                 allowMissing: true
             ])
 
-            // Archive test reports and generated Jira files
+            // Archive test reports and Jira JSON
             archiveArtifacts(
                 artifacts: 'test-results/**,playwright-report/**,jira-comment.json,jenkins-build-description.txt',
                 allowEmptyArchive: true
             )
 
-            // Set Jenkins build description
+            // Update Jenkins build description
             script {
                 if (fileExists('jenkins-build-description.txt')) {
                     currentBuild.description =
