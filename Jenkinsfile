@@ -80,7 +80,7 @@ pipeline {
             }
         }
 
-        stage('Publish Results to Jira') {
+        stage('Check Jira Access') {
             steps {
                 withCredentials([
                     usernamePassword(
@@ -90,16 +90,26 @@ pipeline {
                     )
                 ]) {
                     sh '''
-                        echo "Publishing Playwright results to Jira..."
+                        echo "Checking Jira issue access..."
 
-                        curl --silent --show-error --fail \
-                            --request POST \
+                        HTTP_STATUS=$(curl --silent --show-error \
                             --user "$JIRA_USER:$JIRA_TOKEN" \
-                            --header "Content-Type: application/json" \
-                            --data @jira-comment.json \
-                            "https://myrekatech.atlassian.net/rest/api/3/issue/PRW-1/comment"
+                            --header "Accept: application/json" \
+                            --output jira-check-response.json \
+                            --write-out "%{http_code}" \
+                            "https://myrekatech.atlassian.net/rest/api/3/issue/PRW-1?fields=summary")
 
-                        echo "Jira comment published successfully!"
+                        echo "HTTP Status: $HTTP_STATUS"
+
+                        echo "Jira response:"
+                        cat jira-check-response.json
+
+                        if [ "$HTTP_STATUS" != "200" ]; then
+                            echo "Jira issue access check failed."
+                            exit 1
+                        fi
+
+                        echo "Jenkins can access Jira issue PRW-1."
                     '''
                 }
             }
@@ -125,9 +135,9 @@ pipeline {
                 allowMissing: true
             ])
 
-            // Archive test reports and Jira JSON
+            // Archive test reports and Jira diagnostic response
             archiveArtifacts(
-                artifacts: 'test-results/**,playwright-report/**,jira-comment.json,jenkins-build-description.txt',
+                artifacts: 'test-results/**,playwright-report/**,jira-comment.json,jenkins-build-description.txt,jira-check-response.json',
                 allowEmptyArchive: true
             )
 
