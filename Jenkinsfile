@@ -79,6 +79,31 @@ pipeline {
                 sh './publish-jira-results.sh'
             }
         }
+
+        stage('Publish Results to Jira') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'jira-cloud-api',
+                        usernameVariable: 'JIRA_USER',
+                        passwordVariable: 'JIRA_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        echo "Publishing Playwright results to Jira..."
+
+                        curl --silent --show-error --fail \
+                            --request POST \
+                            --user "$JIRA_USER:$JIRA_TOKEN" \
+                            --header "Content-Type: application/json" \
+                            --data @jira-comment.json \
+                            "https://myrekatech.atlassian.net/rest/api/3/issue/PRW-1/comment"
+
+                        echo "Jira comment published successfully!"
+                    '''
+                }
+            }
+        }
     }
 
     post {
