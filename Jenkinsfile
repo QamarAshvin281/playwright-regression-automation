@@ -2,45 +2,71 @@
 pipeline {
     agent any
 
+    options {
+        disableConcurrentBuilds()
+    }
+
     tools {
         nodejs 'NodeJS-24'
     }
 
-    options {
-        disableConcurrentBuilds()
+    environment {
+        CI = 'true'
     }
 
     stages {
 
         stage('Verify Environment') {
             steps {
-                sh 'git --version'
-                sh 'node -v'
-                sh 'npm -v'
-                sh 'python3 --version'
+                echo 'Checking Jenkins environment...'
+
+                sh '''
+                    echo "Git version:"
+                    git --version
+
+                    echo "Node.js version:"
+                    node --version
+
+                    echo "NPM version:"
+                    npm --version
+
+                    echo "Python version:"
+                    python3 --version
+                '''
             }
         }
 
         stage('Install Dependencies') {
             steps {
+                echo 'Installing project dependencies...'
+
                 sh 'npm ci'
             }
         }
 
         stage('Verify Playwright') {
             steps {
-                sh 'npx playwright --version'
+                echo 'Checking Playwright installation...'
+
+                sh '''
+                    npx playwright --version
+                    npm list @playwright/test
+                '''
             }
         }
 
         stage('Install Chromium') {
             steps {
+                echo 'Installing Playwright Chromium browser...'
+
                 sh 'npx playwright install chromium'
             }
         }
 
         stage('Test Chromium Launch') {
             steps {
+                echo 'Testing Chromium browser launch...'
+
                 sh '''
                     node -e "
                     const { chromium } = require('playwright');
@@ -68,15 +94,23 @@ pipeline {
                     buildResult: 'FAILURE',
                     stageResult: 'FAILURE'
                 ) {
-                    sh 'npx playwright test tests/regression/regression.spec.ts'
+                    echo 'Running Playwright regression tests...'
+
+                    sh '''
+                        npx playwright test tests/regression/regression.spec.ts
+                    '''
                 }
             }
         }
 
         stage('Generate Jira Results') {
             steps {
-                sh 'chmod +x publish-jira-results.sh'
-                sh './publish-jira-results.sh'
+                echo 'Generating Playwright results for Jira...'
+
+                sh '''
+                    chmod +x publish-jira-results.sh
+                    ./publish-jira-results.sh
+                '''
             }
         }
 
@@ -90,26 +124,41 @@ pipeline {
                     )
                 ]) {
                     sh '''
-                        echo "Checking Jira issue access..."
+                        echo "======================================"
+                        echo "Checking Jira account identity"
+                        echo "======================================"
 
                         HTTP_STATUS=$(curl --silent --show-error \
                             --user "$JIRA_USER:$JIRA_TOKEN" \
                             --header "Accept: application/json" \
-                            --output jira-check-response.json \
+                            --output jira-identity-response.json \
                             --write-out "%{http_code}" \
-                            "https://myrekatech.atlassian.net/rest/api/3/issue/PRW-1?fields=summary")
+                            "https://myrekatech.atlassian.net/rest/api/3/myself")
 
                         echo "HTTP Status: $HTTP_STATUS"
 
-                        echo "Jira response:"
-                        cat jira-check-response.json
-
                         if [ "$HTTP_STATUS" != "200" ]; then
-                            echo "Jira issue access check failed."
+                            echo "Unable to verify Jira account identity."
+                            echo "Jira response:"
+                            cat jira-identity-response.json
                             exit 1
                         fi
 
-                        echo "Jenkins can access Jira issue PRW-1."
+                        python3 - <<'PY'
+import json
+
+with open("jira-identity-response.json", encoding="utf-8") as file:
+    data = json.load(file)
+
+print("Jira authentication successful!")
+print("Display Name:", data.get("displayName", "Not available"))
+print("Email Address:", data.get("emailAddress", "Hidden by Jira"))
+print("Account ID:", data.get("accountId", "Not available"))
+PY
+
+                        echo "======================================"
+                        echo "Jira identity check completed"
+                        echo "======================================"
                     '''
                 }
             }
@@ -118,36 +167,36 @@ pipeline {
 
     post {
         always {
+            echo 'Publishing Playwright test reports...'
 
-            // Publish JUnit test results
             junit(
-                allowEmptyResults: true,
-                testResults: 'test-results/e2e-results.xml'
+                testResults: 'test-results/e2e-results.xml',
+                allowEmptyResults: true
             )
 
-            // Publish Playwright HTML report
             publishHTML(target: [
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
                 reportDir: 'playwright-report',
                 reportFiles: 'index.html',
-                reportName: 'Playwright HTML Report',
-                keepAll: true,
-                alwaysLinkToLastBuild: true,
-                allowMissing: true
+                reportName: 'Playwright HTML Report'
             ])
 
-            // Archive test reports and Jira diagnostic response
             archiveArtifacts(
-                artifacts: 'test-results/**,playwright-report/**,jira-comment.json,jenkins-build-description.txt,jira-check-response.json',
+                artifacts: 'test-results/**,playwright-report/**,jira-comment.json,jenkins-build-description.txt,jira-identity-response.json',
                 allowEmptyArchive: true
             )
 
-            // Update Jenkins build description
             script {
                 if (fileExists('jenkins-build-description.txt')) {
-                    currentBuild.description =
-                        readFile('jenkins-build-description.txt').trim()
+                    currentBuild.description = readFile(
+                        'jenkins-build-description.txt'
+                    )
                 }
             }
+
+            echo 'Pipeline post-processing completed.'
         }
     }
 }
